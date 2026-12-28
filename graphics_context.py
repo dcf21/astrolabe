@@ -657,6 +657,11 @@ class GraphicsContext:
         :return:
             Boolean flag indicating whether the image was successfully rendered
         """
+        # A collapsed sprite has no visible area. Applying a zero scale would
+        # invalidate the Cairo context and prevent later objects from drawing.
+        if target_width == 0 or target_height == 0:
+            return True
+
 
         # Save the state of the display context
         self.context.save()
