@@ -22,7 +22,7 @@ A thin wrapper to produce vector graphics using cairo.
 
 import logging
 
-from math import pi, sin, cos
+from math import atan2, hypot, pi, sin, cos
 from types import TracebackType
 
 from typing import Dict, List, Optional, Sequence, Type, Union
@@ -280,7 +280,9 @@ class GraphicsContext:
 
     def stroke(self, line_width: Optional[float] = None,
                color: Optional[Sequence[float]] = None, dotted: Optional[bool] = None,
-               dash_pattern: Optional[List[float]] = None) -> None:
+               dash_pattern: Optional[List[float]] = None,
+               start_cap: int = 0, end_cap: int = 0,
+               triangle_width: float = 0, triangle_length: float = 0) -> None:
         """
         Stroke the current path. The path is preserved afterwards, so that it can subsequently be filled or used
         as a clipping region.
@@ -293,6 +295,14 @@ class GraphicsContext:
             If set, a boolean flag indicating whether lines should be dotted or continuous.
         :param dash_pattern:
             Optional list of dash/gap lengths in metres, used if <dotted> is True.
+        :param start_cap:
+            Cap style for the start of each open sub-path: 0=butt, 1=round, 2=projecting square, 3=triangular.
+        :param end_cap:
+            Cap style for the end of each open sub-path, using the same values as <start_cap>.
+        :param triangle_width:
+            Width of triangular caps on each side of the line, as a multiple of the line width.
+        :param triangle_length:
+            Length of triangular caps, as a multiple of the line width.
         :return:
             None
         """
@@ -302,7 +312,71 @@ class GraphicsContext:
             self.set_color(color=color)
         if dotted is not None:
             self.set_line_style(dotted=dotted, dash_pattern=dash_pattern)
+
+        # Cairo can apply a matching pair of butt, round or square caps to every dash.
+        if start_cap == end_cap and start_cap != 3:
+            self.context.set_line_cap(start_cap)
+            self.context.stroke_preserve()
+            return
+
+        # Different caps and triangular arrows need separate geometry. For dashed
+        # paths these would have to be placed on each dash, not the whole path.
+        self.context.set_line_cap(cairo.LINE_CAP_BUTT)
         self.context.stroke_preserve()
+        if self.line_dotted:
+            return
+
+        # Clear the path while drawing the caps, as otherwise filling each cap would fill the whole path too
+        path = self.context.copy_path()
+        self.context.new_path()
+        width = self.context.get_line_width()
+
+        def cap(style, point, neighbour):
+            if not style:
+                return
+            x, y = point
+            # Start each cap slightly inside the line, as otherwise antialiasing leaves a faint gap between them
+            overlap = min(width / 4, hypot(x - neighbour[0], y - neighbour[1]))
+            self.context.save()
+            self.context.translate(x, y)
+            self.context.rotate(atan2(y - neighbour[1], x - neighbour[0]))
+            if style == cairo.LINE_CAP_ROUND:
+                self.context.move_to(-overlap, -width / 2)
+                self.context.arc(0, 0, width / 2, -pi / 2, pi / 2)
+                self.context.line_to(-overlap, width / 2)
+            elif style == cairo.LINE_CAP_SQUARE:
+                self.context.rectangle(-overlap, -width / 2, overlap + width / 2, width)
+            else:
+                self.context.rectangle(-overlap, -width / 2, overlap, width)
+                self.context.move_to(0, -triangle_width * width)
+                self.context.line_to(triangle_length * width, 0)
+                self.context.line_to(0, triangle_width * width)
+            self.context.fill()
+            self.context.restore()
+
+        # Include Bezier controls so the first and last distinct points give
+        # the tangent at each end, even when a control coincides with an end.
+        def finish_subpath():
+            if len(points) > 1:
+                cap(start_cap, points[0], points[1])
+                cap(end_cap, points[-1], points[-2])
+
+        points = []
+        for command, coords in path:
+            if command == cairo.PATH_CLOSE_PATH:
+                points = []
+            elif command == cairo.PATH_MOVE_TO:
+                finish_subpath()
+                points = [coords]
+            else:
+                for point in zip(coords[::2], coords[1::2]):
+                    if not points or point != points[-1]:
+                        points.append(point)
+        finish_subpath()
+
+        # Put back the original path
+        self.context.new_path()
+        self.context.append_path(path)
 
     def fill(self, color: Optional[Sequence[float]] = None) -> None:
         """
