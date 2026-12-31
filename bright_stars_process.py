@@ -3,7 +3,7 @@
 #
 # The python script in this file makes the various parts of a model astrolabe.
 #
-# Copyright (C) 2010-2026 Dominic Ford <https://dcford.org.uk/>
+# Copyright (C) 2010-2027 Dominic Ford <https://dcford.org.uk/>
 #
 # This code is free software; you can redistribute it and/or modify it under
 # the terms of the GNU General Public License as published by the Free Software
@@ -83,7 +83,7 @@ def fetch_bright_star_list() -> Dict[str, Union[list, dict]]:
                 # Read the right ascension of this star (J2000)
                 ra_hrs: float = float(line[75:77])
                 ra_min: float = float(line[77:79])
-                ra_sec: float = float(line[79:82])
+                ra_sec: float = float(line[79:83])
 
                 # Read the declination of this star (J2000)
                 dec_neg: bool = (line[83] == '-')
