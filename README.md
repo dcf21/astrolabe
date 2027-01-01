@@ -52,5 +52,11 @@ The astrolabe, as a medieval instrument, was never intended to be used close to 
 
 ## Author
 
-This code was developed by Dominic Ford <https://dcford.org.uk>. It is distributed under the Gnu General Public License V3.
+This code was developed by Dominic Ford <https://dcford.org.uk>.
+
+## License
+
+The Python code is distributed under the Gnu General Public License V3; see the file [LICENSE](LICENSE).
+
+The astrolabe kits themselves - their design, the instructions in the `doc` directory, and the finished PDF files and images - are distributed under a [Creative Commons Attribution-NonCommercial 4.0 International license](https://creativecommons.org/licenses/by-nc/4.0/) (CC BY-NC 4.0). You are welcome to share and adapt them, but not to use them for commercial purposes without the author's permission.
 
